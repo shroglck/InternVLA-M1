@@ -214,3 +214,15 @@ Notes:
 
 Thanks for using **InternVLA-M1**! 🌟
 If you find it useful, please consider giving us a ⭐ on GitHub.
+
+## ❓ FAQ & Architecture Notes
+
+**Q: Does tuning LoRA over the VLM parameters affect the Action Expert in InternVLA-M1?**
+**A: Yes.** Tuning the VLM's LoRA parameters directly affects the Action Expert in both the forward and backward passes:
+- **Forward Pass:** The VLM's extracted `hidden_states` are fundamentally altered by LoRA tuning. These updated states are processed by the `LayerwiseQFormer` into condition tokens, dictating the signals the DiT Action Expert uses to sample actions.
+- **Backward Pass:** The prediction loss from the DiT Action Expert propagates gradients backwards through the `DiTCrossAttn` blocks and the `LayerwiseQFormer` directly into the VLM's `hidden_states`, updating the VLM's LoRA parameters to extract action-relevant features.
+
+**Q: What attention masks are used by the Cross-Attention mechanisms (QFormer and DiT Action Expert)?**
+**A: No restrictive masks are used.** Both cross-attention mechanisms employ "full" or "unmasked" attention:
+- **QFormer (`LayerwiseQFormer`):** The learnable query tokens attend uniformly to all tokens in the VLM's `encoder_hidden_state` for a given layer. The `encoder_attention_mask` is set to `None`.
+- **DiT Action Expert (`DiTBlockCrossAttn`):** The temporal action tokens attend fully to all 64 condition tokens outputted by the QFormer. No causal or spatial padding masks are applied during this cross-attention operation.
